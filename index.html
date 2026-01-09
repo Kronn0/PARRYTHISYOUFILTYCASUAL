@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick Events – Parry</title>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+import {
+  getDatabase, ref, set, onValue, remove, push
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-database.js";
+
+/* 🔥 CONFIG FIREBASE 🔥 */
+const firebaseConfig = {
+  apiKey: "AIzaSyDx_k_oZaMxhwmW4qe0gts749uDdKZjZfI",
+  authDomain: "parry-this.firebaseapp.com",
+  projectId: "parry-this",
+  storageBucket: "parry-this.firebasestorage.app",
+  messagingSenderId: "1040775796730",
+  appId: "1:1040775796730:web:cf39b82a0c5a7582ceb643"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+/* ================= UI ================= */
+
+window.show = id => {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+};
+
+window.enterDM = () => {
+  if (prompt("Contraseña DM") === "1234") show("dm");
+};
+
+window.enterPlayer = () => show("player");
+
+/* ================= DM ================= */
+
+window.sendParry = () => {
+  set(ref(db, "event"), {
+    type: "parry",
+    start: Date.now()
+  });
+  remove(ref(db, "results"));
+};
+
+/* ================= PLAYER ================= */
+
+let pos = 0;
+let dir = 1;
+let interval = null;
+
+onValue(ref(db, "event"), snap => {
+  const e = snap.val();
+  if (!e || e.type !== "parry") return;
+
+  show("player");
+  document.getElementById("eventArea").innerHTML = `
+    <div class="bar">
+      <div class="zone"></div>
+      <div id="marker"></div>
+    </div>
+    <button onclick="tap()">PARRY</button>
+  `;
+
+  pos = 0;
+  dir = 1;
+  interval = setInterval(moveMarker, 16);
+});
+
+function moveMarker() {
+  const marker = document.getElementById("marker");
+  if (!marker) return;
+
+  pos += dir * 1.5;
+  if (pos >= 100 || pos <= 0) dir *= -1;
+  marker.style.left = pos + "%";
+}
+
+window.tap = () => {
+  clearInterval(interval);
+
+  const success = pos >= 40 && pos <= 60;
+  push(ref(db, "results"), { success });
+
+  document.getElementById("eventArea").innerHTML =
+    success ? "<h2>✔️ PARRY</h2>" : "<h2>❌ GOLPE</h2>";
+};
+
+/* ================= DM RESULTS ================= */
+
+onValue(ref(db, "results"), snap => {
+  if (!document.getElementById("dm").classList.contains("active")) return;
+
+  let hits = 0;
+  snap.forEach(c => { if (!c.val().success) hits++; });
+  document.getElementById("dmResults").innerText =
+    `Golpes recibidos: ${hits}`;
+});
+</script>
+
+<style>
+:root {
+  --bg:#121212;
+  --fg:#e0e0e0;
+  --ok:#4caf50;
+  --bad:#f44336;
+}
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:system-ui,sans-serif;
+  text-align:center;
+}
+
+.screen { display:none; padding:1em; }
+.screen.active {
+  display:flex;
+  flex-direction:column;
+  gap:1em;
+}
+
+button {
+  padding:1em;
+  font-size:1.2em;
+  border:none;
+  border-radius:12px;
+  background:var(--ok);
+  color:white;
+}
+
+.bar {
+  position:relative;
+  height:30px;
+  background:#333;
+  border-radius:15px;
+  overflow:hidden;
+}
+
+.zone {
+  position:absolute;
+  left:40%;
+  width:20%;
+  height:100%;
+  background:rgba(76,175,80,0.5);
+}
+
+#marker {
+  position:absolute;
+  top:0;
+  width:6px;
+  height:100%;
+  background:white;
+}
+</style>
+</head>
+
+<body>
+
+<div id="home" class="screen active">
+  <h1>Quick Events</h1>
+  <button onclick="enterDM()">DM</button>
+  <button onclick="enterPlayer()">Jugador</button>
+</div>
+
+<div id="dm" class="screen">
+  <h2>DM</h2>
+  <button onclick="sendParry()">⚔️ Lanzar Parry</button>
+  <div id="dmResults"></div>
+</div>
+
+<div id="player" class="screen">
+  <h2>¡Defiéndete!</h2>
+  <div id="eventArea"></div>
+</div>
+
+</body>
+</html>
